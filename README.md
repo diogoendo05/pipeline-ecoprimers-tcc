@@ -35,9 +35,9 @@ The parameters of each target are in `config/targets.tsv`.
 config/targets.tsv        parameters of each target
 config/queries/           GenBank boolean query and download log per target
 data/taxdump/             NCBI names.dmp and nodes.dmp (shared, not versioned)
-data/raw/                 .gb files exported from NCBI GenBank
+data/raw/                 curated .gb files (GenBank export after the curation below)
 data/processed/<target>/  FASTA, taxid list and ecoPCR database
-scripts/                  steps 01-04 + main runner
+scripts/                  steps 00-07 + main runner (steps 01-04)
 results/<target>/         ecoPrimers output (.csv) and spreadsheets (.xlsx), one per primer length
 workflows/<target>/       commands as originally run + notes (record only)
 ```
@@ -96,12 +96,22 @@ ecoPrimers -d data/processed/12s_iguacu/12s_iguacu_db -l 150 -L 300 -r 1000982 -
 
 ## Prerequisites
 
-The pipeline was run on Ubuntu under WSL (Windows Subsystem for Linux) with:
+### Environment used
 
-- OBITools 1.2.13 (Python 2.7), for `obiconvert`
-- ecoPCR, for `ecoPCRFormat.py`
-- ecoPrimers
-- NCBI taxonomy dump (`taxdump.tar.gz`)
+| Item | Value |
+|------|-------|
+| Machine | Intel Core i7-1355U (13th gen), 13 GiB of memory available to WSL |
+| Operating system | Windows, with Ubuntu 26.04 LTS under WSL (Windows Subsystem for Linux) |
+| Package manager | conda 26.3.2, environment `ecoprimers_env` (channels bioconda and conda-forge) |
+| OBITools | 1.2.13 (`obiconvert`), on Python 2.7 |
+| ecoPCR | 0.2 (`ecoPCRFormat.py` and `ecoPCR`) |
+| ecoPrimers | 0.3 |
+| Taxonomy | NCBI taxonomy dump downloaded on 22 May 2026 |
+| Scripts | Bash with `awk`, `grep`, `cut`, `sort` and `uniq` (steps 00-06); Python 3, standard library only (step 07) |
+
+The pipeline was also run in an independent Linux environment, with the same program versions and identical outputs (see "Results").
+
+OBITools 1.2.13 needs Python 2.7, which conda no longer builds for new platforms (for example Apple Silicon Macs). Run the pipeline on Linux x86-64; on Windows, use WSL.
 
 1. Create and activate the conda environment:
 
@@ -110,12 +120,14 @@ The pipeline was run on Ubuntu under WSL (Windows Subsystem for Linux) with:
    conda activate ecoprimers_env
    ```
 
-2. Download the NCBI taxonomy into `data/taxdump/`:
+2. Put the NCBI taxonomy in `data/taxdump/`. The dump is not in the repository because of its size.
 
    ```bash
    wget -P data/taxdump https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz
    tar -xzf data/taxdump/taxdump.tar.gz -C data/taxdump names.dmp nodes.dmp merged.dmp delnodes.dmp
    ```
+
+   **The results in `results/` were produced with the dump downloaded on 22 May 2026.** NCBI updates the dump continuously and keeps only monthly snapshots (https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump_archive/). A newer dump can add, merge or remove taxids, which changes which records `ecoPCRFormat.py` keeps (see "Taxids missing from the taxonomy") and can change the results. To compare with the published numbers, use the snapshot closest to that date and check the taxids in `excluded_taxids`.
 
 3. If `ecoPCRFormat.py` is not in the `PATH`, point to it with:
 
@@ -123,18 +135,35 @@ The pipeline was run on Ubuntu under WSL (Windows Subsystem for Linux) with:
    export ECOPCRFORMAT=$CONDA_PREFIX/bin/ecoPCRFormat.py
    ```
 
+### What the repository does and does not contain
+
+- `data/raw/` holds the **curated** GenBank files used in the analysis, not the files first exported from GenBank. The curation followed the rules in "Data curation", and each query file in `config/queries/` logs the numbers of records before and after it. The curation was done interactively, with the help of an AI assistant (Claude), and there is no script that repeats it from the original downloads.
+- The original downloads are not included. GenBank changes every day, so running the same queries today returns a different set of records.
+- `scripts/00_check_data.sh` checks the curated files (see "Data check"); on the files in this repository it reports `0 FAIL, 0 WARN`.
+- Steps 01 to 07 start from the curated files and reproduce the outputs in `results/`.
+
 
 ## How to run
 
-All scripts are run from the repository root.
+All scripts are run from the repository root, with the conda environment active.
+
+The whole pipeline, in order:
 
 ```bash
-# check the input data first (all targets, or the ones given)
-bash scripts/00_check_data.sh
-bash scripts/00_check_data.sh 12s_tibagi
+bash scripts/00_check_data.sh          # 0: check the curated input files
+bash scripts/run_all_targets.sh        # 1-4: FASTA, taxid lists, databases and ecoPrimers, all 8 targets
+bash scripts/05_select_pairs.sh        # 5: keep the pairs with dif 3 = 0 and class GG
+bash scripts/06_run_ecopcr.sh 4        # 6: in silico PCR of the 1658 selected pairs (4 parallel jobs)
+python3 scripts/07_summarize_ecopcr.py # 7: summary tables and consistency checks
+```
 
-# all 8 targets, steps 01 to 04, with a summary table at the end
-bash scripts/run_all_targets.sh
+Step 07 uses Python 3 (standard library only). Inside the conda environment, `python` is Python 2.7, so call the system `python3`. To measure how long a step takes, put `time` before the command (for example `time bash scripts/run_all_targets.sh`).
+
+Other ways to run steps 00 to 04:
+
+```bash
+# check only some targets
+bash scripts/00_check_data.sh 12s_tibagi
 
 # selected targets only
 bash scripts/run_all_targets.sh 12s_tibagi 16s_tibagi
@@ -146,7 +175,7 @@ bash scripts/03_format_ecopcr_db.sh 12s_pimelodidae
 bash scripts/04_run_ecoprimers.sh 12s_pimelodidae
 ```
 
-The tool executables can be replaced through the environment variables `OBICONVERT`, `ECOPCRFORMAT`, `PYTHON` and `ECOPRIMERS`.
+The tool executables can be replaced through the environment variables `OBICONVERT`, `ECOPCRFORMAT`, `PYTHON`, `ECOPRIMERS` and `ECOPCR`.
 
 ### Data check
 
