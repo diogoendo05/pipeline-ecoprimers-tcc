@@ -103,9 +103,9 @@ ecoPrimers -d data/processed/12s_iguacu/12s_iguacu_db -l 150 -L 300 -r 1000982 -
 | Machine | Intel Core i7-1355U (13th gen), 13 GiB of memory available to WSL |
 | Operating system | Windows, with Ubuntu 26.04 LTS under WSL (Windows Subsystem for Linux) |
 | Package manager | conda 26.3.2, environment `ecoprimers_env` (channels bioconda and conda-forge) |
-| OBITools | 1.2.13 (`obiconvert`), on Python 2.7 |
-| ecoPCR | 0.2 (`ecoPCRFormat.py` and `ecoPCR`) |
-| ecoPrimers | 0.3 |
+| OBITools | 1.2.13 (`obiconvert`), on Python 2.7.18 |
+| ecoPCR | program version 0.2 (`ecoPCRFormat.py` and `ecoPCR`), from the bioconda package `ecopcr` 0.5.0 |
+| ecoPrimers | program version 0.3, from the bioconda package `ecoprimers` 1.0 |
 | Taxonomy | NCBI taxonomy dump downloaded on 22 May 2026 |
 | Scripts | Bash with `awk`, `grep`, `cut`, `sort` and `uniq` (steps 00-06); Python 3, standard library only (step 07) |
 

@@ -1,5 +1,10 @@
 # Conda environment used to run the pipeline (inside WSL / Ubuntu).
 # OBITools 1.2.13 requires Python 2.7.
+# Versions pinned from `conda env export -n ecoprimers_env --no-builds`
+# on the machine that produced the results (December 2026).
+# The bioconda packages ecopcr 0.5.0 and ecoprimers 1.0 contain the programs
+# that report themselves as "ecoPCR version 0.2" and "ecoPrimer version 0.3"
+# in the headers of their outputs.
 # Create with:  conda env create -f environment.yml
 name: ecoprimers_env
 
@@ -8,8 +13,8 @@ channels:
   - bioconda
 
 dependencies:
-  - python=2.7
+  - python=2.7.18
   - obitools=1.2.13   # obiconvert
-  - ecopcr            # ecoPCRFormat.py
-  - ecoprimers        # ecoPrimers
+  - ecopcr=0.5.0      # ecoPCRFormat.py and ecoPCR (program version 0.2)
+  - ecoprimers=1.0    # ecoPrimers (program version 0.3)
   - wget
